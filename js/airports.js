@@ -64,5 +64,11 @@ export function attachAirportSearch(input, onPick) {
 /** Zet een luchthaven in Mijn luchthavens (alleen als hij er nog niet staat). */
 export function ensureMyAirport(st, a, newId) {
   if (!a || st.places.airports.some(p => (p.code || '').toUpperCase() === a.code)) return;
-  st.places.airports.push({ id: newId(), code: a.code, name: a.name, c: a.c });
+  st.places.airports.push({ id: newId(), code: a.code, name: a.name, c: a.c, auto: true });
+}
+
+/** Haalt luchthavens weg die automatisch via een vlucht kwamen en door geen enkele vlucht meer gebruikt worden. */
+export function pruneAutoAirports(st) {
+  const used = new Set(st.trips.flatMap(t => (t.items || []).filter(i => i.type === 'flight').flatMap(i => [i.f?.from, i.f?.to])).filter(Boolean).map(c => c.toUpperCase()));
+  st.places.airports = st.places.airports.filter(p => !p.auto || used.has((p.code || '').toUpperCase()));
 }

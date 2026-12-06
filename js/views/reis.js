@@ -1,6 +1,6 @@
 import { get, subscribe, getTrip, update } from '../store.js';
 import { nameOf } from '../data.js';
-import { loadAirports } from '../airports.js';
+import { loadAirports, pruneAutoAirports } from '../airports.js';
 import { actIc } from '../acticons.js';
 import { esc, ic, ICONS, fmtRange, fmtDate, daysBetween, scoreH } from '../ui.js';
 import { matesText, flagsHtml, bigStamps, transportHtml, metroHtml, XALL_ICON, stayStops, staysAt, TYPES, openItemForm, confirmSheet, nightsBetween, nightsLabel } from '../trips.js';
@@ -87,7 +87,7 @@ export function mount(el, { params }) {
     if (e.target.closest('#edit')) { openTripForm(t); return; }
     if (e.target.closest('#del')) {
       confirmSheet('Deze reis verwijderen?', 'Verwijderen', () => {
-        update(st => { st.trips = st.trips.filter(x => x.id !== id); });
+        update(st => { st.trips = st.trips.filter(x => x.id !== id); pruneAutoAirports(st); });
         location.hash = '#/reizen';
       });
     }
