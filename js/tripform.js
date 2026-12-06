@@ -70,7 +70,7 @@ export function openTripForm(trip = null, { onSaved } = {}) {
           const toAp = (s.t === 'home' && nx.t === 'ap'), fromAp = (s.t === 'ap' && nx.t === 'home');
           const c = nx.via ? col(nx.via) : 'var(--muted)';
           const txt = !nx.via ? (toAp ? 'Hoe naar de luchthaven?' : fromAp ? 'Hoe naar huis?' : 'Vervoer kiezen')
-            : nx.via === 'plane' ? flightLabel(nx.fl) : toAp ? `${modeName(nx.via)} naar de luchthaven` : fromAp ? `${modeName(nx.via)} naar huis` : modeName(nx.via);
+            : nx.via === 'plane' ? flightLabel(nx.fl) : toAp ? `${modeName(nx.via)} naar de luchthaven` : fromAp ? (nx.via === 'lift' ? 'Gehaald van de luchthaven' : `${modeName(nx.via)} naar huis`) : modeName(nx.via);
           h += `<div class="tf-l"><div class="tf-rail"><span class="tf-seg f${nx.via ? '' : ' dash'}" style="--c:${nx.via ? c : 'var(--field)'}"></span>${nx.via ? `<span class="tf-ico" style="color:${c}">${ic(modeIcon(nx.via), 15)}</span>` : ''}</div><button type="button" class="tf-lk" style="color:${c}" data-link="${i + 1}">${esc(txt)}${nx.note && (toAp || fromAp) ? ' · ' + esc(nx.note) : ''}</button><button type="button" class="tf-ins" data-add="${i}" aria-label="Iets invoegen">${ic('plus', 16)}</button></div>`;
         }
       }
@@ -204,7 +204,7 @@ export function openTripForm(trip = null, { onSaved } = {}) {
     const toAp = (p.t === 'home' && n.t === 'ap') || (p.t === 'ap' && n.t === 'home');
     const opts = toAp ? Object.keys(AP_MODES) : LAND_MODES;
     const s = openSheet(`<h2>${toAp ? (p.t === 'home' ? 'Naar de luchthaven' : 'Van de luchthaven naar huis') : 'Vervoer'}</h2>
-      <div class="tf-chips">${opts.map(m => `<button type="button" class="tf-chip${m === n.via ? ' on' : ''}" data-m="${m}">${ic(modeIcon(m), 18)}${modeName(m)}</button>`).join('')}</div>
+      <div class="tf-chips">${opts.map(m => `<button type="button" class="tf-chip${m === n.via ? ' on' : ''}" data-m="${m}">${ic(modeIcon(m), 18)}${m === 'lift' && p.t === 'ap' ? 'Gehaald' : modeName(m)}</button>`).join('')}</div>
       ${toAp ? `<div class="field"><label>Notitie (optioneel)</label><input data-note value="${esc(n.note || '')}" placeholder="Bijvoorbeeld parking of trein-uur"></div>` : ''}
       <button type="button" class="btn primary" data-ok>Klaar</button>`, { title: 'Vervoer' });
     let pick = n.via;

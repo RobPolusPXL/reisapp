@@ -795,7 +795,7 @@ export function metroHtml(t) {
     const homeAp = (() => { const h = partsData(t).heen[0]; return h?.mode === 'plane' ? stepEnds(h, it).from : (flightsOf(t)[0]?.f?.from); })();
     const back = f && homeAp && (() => { const d1 = kmBetween(homeAp, f.f.from), d2 = kmBetween(homeAp, f.f.to); return d1 != null && d2 != null && d2 < d1 - 1; })();
     const icon = `<span class="mico${back ? ' back' : ''}" style="color:${col(out)}">${ic((nx.ap ? AP_MODES[out] : MODES[out])?.[1] || 'dots', 15)}</span>`;
-    if (nx.ap) return row + `<div class="mgap"><div class="mrail">${seg('mfull', out)}${icon}</div><span class="minfo" style="color:${col(out)}">${esc([AP_MODES[out][0], nx.ap.note].filter(Boolean).join(' · '))}</span></div>`;
+    if (nx.ap) return row + `<div class="mgap"><div class="mrail">${seg('mfull', out)}${icon}</div><span class="minfo" style="color:${col(out)}">${esc([out === 'lift' && nx.kind === 'house' && i > 0 ? 'Gehaald' : AP_MODES[out][0], nx.ap.note].filter(Boolean).join(' · '))}</span></div>`;
     if (f) {
       const id = `mf${n++}`;
       return row + `<button type="button" class="mgap tap" data-exp="${id}" aria-expanded="false"><div class="mrail">${seg('mfull', out)}${icon}</div><span class="minfo" style="color:${col(out)}">${esc(times || MODES[out]?.[0] || '')}</span><span class="mchev">${ic('chev', 13)}</span></button>
