@@ -22,12 +22,18 @@ export async function readBarcodeText(file) {
 
 const CLASS_BY_CODE = { F: 'First', A: 'First', J: 'Business', C: 'Business', D: 'Business', Z: 'Business', I: 'Business', W: 'Premium economy', Y: 'Economy' };
 
+// Op een boarding pass staat alleen de dag van het jaar, geen jaartal: kies het juiste jaar.
 function dateFromJulian(day, start, end) {
-  const years = [...new Set([+String(start || '').slice(0, 4), +String(end || '').slice(0, 4)].filter(Boolean))];
-  if (!years.length) years.push(new Date().getFullYear());
-  const cands = years.map(y => new Date(Date.UTC(y, 0, day)));
   const iso = d => d.toISOString().slice(0, 10);
-  return iso(cands.find(d => (!start || iso(d) >= start) && (!end || iso(d) <= end)) || cands[0]);
+  const yOf = s => +String(s || '').slice(0, 4) || 0;
+  const now = new Date(), ty = now.getFullYear();
+  // kandidaten: de jaren van de reis (en het jaar erna als er nog geen einde is), anders vorig, dit en volgend jaar
+  const years = start || end ? [...new Set([yOf(start), yOf(end), end ? 0 : yOf(start) + 1].filter(Boolean))] : [ty - 1, ty, ty + 1];
+  const cands = years.map(y => new Date(Date.UTC(y, 0, day)));
+  const inTrip = (start || end) && cands.find(d => (!start || iso(d) >= start) && (!end || iso(d) <= end));
+  if (inTrip) return iso(inTrip);
+  // geen reisdata (of buiten de reis): de datum die het dichtst bij vandaag ligt
+  return iso(cands.reduce((a, b) => Math.abs(b - now) < Math.abs(a - now) ? b : a));
 }
 
 const titleCase = s => s.toLowerCase().replace(/(^|[\s-])\p{L}/gu, m => m.toUpperCase());

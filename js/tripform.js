@@ -122,6 +122,8 @@ export function openTripForm(trip = null, { onSaved } = {}) {
         newFlights.set(item.id, item);
         // staat deze vlucht al in de reis? dan niet nog eens in de Reisweg (bij opslaan worden ze samengevoegd)
         if (S.route.some(x => x.fl && key(x.fl) === k)) { merged++; continue; }
+        // plaats op datum: vóór de eerste vlucht die later is, anders vlak voor de thuiskomst (waar je ook op + tikte)
+        if (bp.date) { const j = S.route.findIndex((x, i) => i > 0 && x.fl?.date && x.fl.date > bp.date); pos = j > 0 ? j - 1 : S.route.length - 2; if (j > 0 && S.route[pos].t === 'ap' && S.route[pos].via !== 'plane' && pos > 0) pos--; }
         pos = insertFlight(pos, { id: item.id, from: bp.from, to: bp.to, number: bp.number, date: bp.date || '' });
         added++;
       }
@@ -185,6 +187,8 @@ export function openTripForm(trip = null, { onSaved } = {}) {
   }
   // Een luchthaven of land waar je meteen weer verder vliegt is een overstap.
   function relay() {
+    // een vertrekluchthaven direct na een land van hetzelfde land is overbodig: je vertrekt gewoon uit dat land
+    S.route = S.route.filter((x, k, a) => !(x.t === 'ap' && x.via !== 'plane' && a[k - 1]?.t === 'land' && a[k - 1].c === ctryOfAp(x.code) && a[k + 1]?.via === 'plane'));
     const r = S.route;
     for (let i = 1; i < r.length - 1; i++) { const s = r[i], n = r[i + 1]; if (s.t === 'ap') s.lay = s.via === 'plane' && n?.via === 'plane' && n.t !== 'home'; }
   }
