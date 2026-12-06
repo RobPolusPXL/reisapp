@@ -94,22 +94,40 @@ export function openTripForm(trip = null, { onSaved } = {}) {
     const s = openSheet(`<h2>Wat voeg je toe?</h2><div class="tf-tiles">
       <button type="button" class="tf-tile" data-k="land">${ic('pin', 26)}Land<small>waar je was</small></button>
       <button type="button" class="tf-tile" data-k="flight">${ic('plane', 26)}Vlucht<small>met de hand</small></button>
-      <label class="tf-tile">${ic('doc', 26)}Boarding pass<small>foto inlezen</small><input type="file" accept="image/*,application/pdf" hidden data-bp></label></div>`, { title: 'Toevoegen' });
+      <label class="tf-tile">${ic('doc', 26)}Boarding pass<small>één of meer foto's</small><input type="file" accept="image/*,application/pdf" multiple hidden data-bp></label></div>`, { title: 'Toevoegen' });
     s.el.addEventListener('click', e => {
       const k = e.target.closest('[data-k]')?.dataset.k;
       if (k === 'land') { s.close(); landSheet(at); }
       if (k === 'flight') { s.close(); flightSheet(at); }
     });
     s.el.addEventListener('change', async e => {
-      const file = e.target.closest('[data-bp]')?.files?.[0]; if (!file) return;
-      readTop(); toast('Boarding pass lezen…');
-      const res = await scanBoardingPass(file, { start: S.start, end: S.end });
-      if (res.error) return toast({ decoder: 'Inlezen lukt niet op dit toestel.', 'geen-code': 'Geen streepjescode gevonden. Probeer een scherpere foto.', 'geen-boardingpass': 'Dit is geen boarding pass.' }[res.error] || 'Inlezen lukt niet.');
-      const { bp, airline } = res;
-      const item = { id: newId(), type: 'flight', name: [airline?.name || bp.carrier, bp.number.split(' ').pop()].filter(Boolean).join(' ') || 'Vlucht', date: bp.date || '', note: '', score: '', f: { airline: airline?.name || bp.carrier, ...(airline ? { airlineCode: airline.code } : {}), number: bp.number, from: bp.from, to: bp.to, ref: bp.pnr || '', pax: [{ name: bp.name, seat: bp.seat, cls: bp.cls }] } };
-      newFlights.set(item.id, item);
-      s.close(); insertFlight(at, { id: item.id, from: bp.from, to: bp.to, number: bp.number, date: bp.date || '' });
-      toast(`${bp.name} · ${bp.number} ingelezen`);
+      const files = [...(e.target.closest('[data-bp]')?.files || [])]; if (!files.length) return;
+      readTop(); s.close(); toast(files.length > 1 ? `${files.length} boarding passes lezen…` : 'Boarding pass lezen…');
+      const ERR = { decoder: 'Inlezen lukt niet op dit toestel.', 'geen-code': 'Geen streepjescode gevonden. Probeer een scherpere foto.', 'geen-boardingpass': 'Dit is geen boarding pass.' };
+      const read = [], failed = [];
+      for (const file of files) {   // na elkaar inlezen
+        const res = await scanBoardingPass(file, { start: S.start, end: S.end });
+        if (res.error) failed.push(`${file.name}: ${ERR[res.error] || 'inlezen lukt niet'}`); else read.push(res);
+      }
+      read.sort((x, y) => (x.bp.date || '').localeCompare(y.bp.date || ''));
+      // Dezelfde vlucht (datum, nummer, van, naar) = één vlucht met meer reizigers.
+      const key = f => [f.date || '', String(f.number || '').replace(/\s+/g, ''), f.from, f.to].join('|');
+      let pos = at, added = 0, merged = 0;
+      for (const { bp, airline } of read) {
+        const pax = { name: bp.name, seat: bp.seat, cls: bp.cls };
+        const k = key({ date: bp.date, number: bp.number, from: bp.from, to: bp.to });
+        const same = [...newFlights.values()].find(f => key({ date: f.date, number: f.f.number, from: f.f.from, to: f.f.to }) === k);
+        if (same) { if (!same.f.pax?.some(p => p.name === pax.name)) (same.f.pax ||= []).push(pax); merged++; continue; }
+        const item = { id: newId(), type: 'flight', name: [airline?.name || bp.carrier, bp.number.split(' ').pop()].filter(Boolean).join(' ') || 'Vlucht', date: bp.date || '', note: '', score: '', f: { airline: airline?.name || bp.carrier, ...(airline ? { airlineCode: airline.code } : {}), number: bp.number, from: bp.from, to: bp.to, ref: bp.pnr || '', pax: [pax] } };
+        newFlights.set(item.id, item);
+        // staat deze vlucht al in de reis? dan niet nog eens in de Reisweg (bij opslaan worden ze samengevoegd)
+        if (S.route.some(x => x.fl && key(x.fl) === k)) { merged++; continue; }
+        pos = insertFlight(pos, { id: item.id, from: bp.from, to: bp.to, number: bp.number, date: bp.date || '' });
+        added++;
+      }
+      const parts = [added && `${added} ${added === 1 ? 'vlucht' : 'vluchten'} toegevoegd`, merged && `${merged} ${merged === 1 ? 'reiziger' : 'reizigers'} bij een bestaande vlucht gezet`].filter(Boolean);
+      if (parts.length) toast(parts.join(', '));
+      if (failed.length) setTimeout(() => toast(failed.join(' · ')), parts.length ? 2200 : 0);
     });
   }
   function landSheet(at) {
@@ -163,6 +181,7 @@ export function openTripForm(trip = null, { onSaved } = {}) {
     else ins.push({ t: 'land', c: toC, st: 'v', via: 'plane', fl });
     r.splice(at + 1, 0, ...ins);
     relay(); draw();
+    return at + ins.length;
   }
   // Een luchthaven of land waar je meteen weer verder vliegt is een overstap.
   function relay() {
