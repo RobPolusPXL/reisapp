@@ -1,7 +1,8 @@
 // Tijdlijn van alle reizen: één lange lijn opzij, op ware tijdschaal.
 import { esc, ic } from './ui.js';
 import { flag } from './data.js';
-import { MODES, MODE_COLOR } from './trips.js';
+import { MODES } from './trips.js';
+import { MODE_COLOR } from './tripview.js';
 
 const PXY = 368, PAD = 60, CW = 150, STEM = 26, LH = 74;   // pixels per jaar, rand, kaartbreedte, steel, rijhoogte
 const MON = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];

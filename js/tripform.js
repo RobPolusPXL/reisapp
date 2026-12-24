@@ -1,11 +1,13 @@
 // Reisformulier: je bouwt de Reisweg zelf, van thuis tot thuis.
 // Elke halte (behalve de eerste) heeft 'via': het vervoer waarmee je er aankomt; een vlucht hangt aan de halte waar ze landt.
 import { get, update, newId } from './store.js';
-import { list, nameOf, flag, searchCountries } from './data.js';
+import { nameOf, flag, searchCountries } from './data.js';
 import { loadAirports, airportByCode, attachAirportSearch, ensureMyAirport } from './airports.js';
 import { scanBoardingPass } from './boardingpass.js';
 import { esc, ic, openSheet, toast, fmtDate } from './ui.js';
-import { MODES, AP_MODES, MODE_COLOR, AP_NAME, houseDot, homeCountry, stationsOf } from './trips.js';
+import { MODES, AP_MODES } from './trips.js';
+import { AP_NAME, homeCountry, stationsOf } from './triproute.js';
+import { MODE_COLOR, houseDot } from './tripview.js';
 
 const LAND_MODES = ['car', 'train', 'bus', 'boat', 'plane'];
 const col = m => MODE_COLOR[m] || '#94a3b8';

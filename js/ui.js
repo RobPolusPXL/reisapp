@@ -75,6 +75,12 @@ export function openSheet(html, { title = '', onClose } = {}) {
   return { el, close, setHtml: h => { el.innerHTML = h; } };
 }
 
+/** Vraagt een bevestiging; onYes wordt alleen bij ja uitgevoerd. */
+export function confirmSheet(text, yesLabel, onYes) {
+  const sh = openSheet(`<h2>${esc(text)}</h2><div class="pair"><button type="button" class="btn" data-close>Annuleren</button><button type="button" class="btn primary" data-yes>${esc(yesLabel)}</button></div>`, { title: text });
+  sh.el.querySelector('[data-yes]').addEventListener('click', () => { sh.close(); onYes(); });
+}
+
 let toastTimer;
 export function toast(msg) {
   const t = document.getElementById('toast');

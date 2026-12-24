@@ -1,6 +1,7 @@
 import { get, subscribe } from '../store.js';
 import { esc, ic, fmtRange, daysBetween } from '../ui.js';
-import { matesText, flagsHtml, tripStats, miniStamps } from '../trips.js';
+import { matesText, tripStats } from '../trips.js';
+import { flagsHtml, miniStamps } from '../tripview.js';
 import { nameOf } from '../data.js';
 import { openTripForm } from '../tripform.js';
 import { loadAirports } from '../airports.js';

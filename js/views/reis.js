@@ -2,8 +2,11 @@ import { get, subscribe, getTrip, update } from '../store.js';
 import { nameOf } from '../data.js';
 import { loadAirports, pruneAutoAirports } from '../airports.js';
 import { actIc } from '../acticons.js';
-import { esc, ic, ICONS, fmtRange, fmtDate, daysBetween, scoreH } from '../ui.js';
-import { matesText, flagsHtml, bigStamps, transportHtml, metroHtml, XALL_ICON, stayStops, staysAt, TYPES, openItemForm, confirmSheet, nightsBetween, nightsLabel } from '../trips.js';
+import { esc, ic, ICONS, fmtRange, fmtDate, daysBetween, scoreH, confirmSheet } from '../ui.js';
+import { TYPES, matesText, nightsBetween, nightsLabel } from '../trips.js';
+import { stayStops, staysAt } from '../triproute.js';
+import { flagsHtml, bigStamps, transportHtml, metroHtml, XALL_ICON } from '../tripview.js';
+import { openItemForm } from '../itemform.js';
 import { openTripForm } from '../tripform.js';
 
 export function mount(el, { params }) {

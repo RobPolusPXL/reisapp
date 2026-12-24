@@ -1,10 +1,10 @@
-import { get, subscribe, update, newId, setCountry } from '../store.js';
+import { get, subscribe, update, newId } from '../store.js';
 import { byCode, CONT, flag, nameOf, statsFor } from '../data.js';
 import { createMap } from '../map.js';
 import { globeSvg } from '../globe.js';
 import { esc, ic, openSheet, toast, fmtRange, fmtDate, daysBetween, scoreH } from '../ui.js';
 import { load as loadCoasters, parkOverview, ridesOf, avgScore } from './credits.js';
-import { countryPick, bindCountryPick, setCountryPick } from '../trips.js';
+import { countryPick, bindCountryPick, setCountryPick } from '../countrypick.js';
 import { openCountryPicker, openCountrySheet } from '../sheets.js';
 import { loadAirports, attachAirportSearch } from '../airports.js';
 
