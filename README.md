@@ -9,7 +9,10 @@ Werkt op telefoon en laptop, ook offline. Optioneel synchroniseert alles tussen 
 - **Kaart**: zoombare wereldkaart (aanraken, muis, pinch). Tik op een land om het als *bezocht* of *wil ik zien* te markeren, met optioneel jaartal.
 - **Paspoort**: kaartoverzicht, `x / 195` VN-landen, voortgang per continent, lijst met landen en niet-VN-gebieden, steden, regio's en luchthavens.
 - **Reizen**: statistieken, reizen per jaar met route per land en vervoer. In een reis bewaar je items: **vlucht** (maatschappij, vluchtnummer, van/naar, datum, tijden, zitplaats, klasse, boekingsreferentie), verblijf, restaurant en activiteit.
-- **Thema**: zes kleuren (groen, blauw, amber, paars, roze, grafiet) en licht/donker/systeem.
+- **Reisweg**: elke reis als metrolijn van thuis tot thuis; je bouwt ze zelf in het reisformulier, ook met foto's van boarding passes.
+- **Tijdlijn**: alle reizen op één lijn.
+- **Pretparken**: achtbaancredits en ritten.
+- **Thema**: zes kleuren, licht/donker/systeem, en een standaard- of paspoortweergave.
 - **Back-up**: exporteren en importeren als JSON.
 - **Sync** (optioneel): inloggen met Google, gegevens in Firestore.
 
@@ -20,6 +23,12 @@ Er is geen buildstap voor de app zelf; het zijn statische bestanden.
 ```bash
 npm run serve      # python3 -m http.server 8080
 # open http://localhost:8080
+```
+
+Tests uitvoeren (Node 22, geen installatie nodig):
+
+```bash
+npm test
 ```
 
 Kaart- en landendata opnieuw genereren (alleen nodig bij wijzigingen):
@@ -43,7 +52,7 @@ Zonder configuratie blijft alles lokaal op het toestel (localStorage). Voor sync
 2. Zet **Authentication → Google** aan en voeg je Pages-domein (`<gebruiker>.github.io`) toe onder *Authorized domains*.
 3. Maak **Firestore** aan en zet de regels uit `firestore.rules` online met `firebase deploy --only firestore:rules` (elke gebruiker ziet alleen zijn eigen document `users/{uid}`).
 
-De volledige app-state staat als één JSON-tekst in `users/{uid}`. Bij een conflict wint de **laatste wijziging** (op tijdstempel) voor de hele state; bewerk dus niet tegelijk offline op twee toestellen.
+De volledige app-state staat als één JSON-tekst in `users/{uid}`. Elk toestel onthoudt welke versie het laatst gelijk was met online. Veranderde er aan beide kanten iets, dan worden de versies samengevoegd per reis, land, plaats en credit; alleen als dezelfde reis op twee toestellen gewijzigd is, wint de nieuwste. Wat je offline wijzigt, gaat mee zodra er weer verbinding is.
 
 ## Opbouw
 
@@ -54,9 +63,18 @@ js/main.js             router, thema
 js/store.js            state + localStorage + hooks voor sync
 js/data.js             landenlijst, statistieken
 js/map.js              SVG-kaart met pan/zoom
-js/trips.js            formulieren voor reizen en items
+js/trips.js            soorten vervoer en items, kleine helpers
+js/triproute.js        reisweg berekenen (heen, terug, haltes); enkel logica
+js/tripview.js         reisweg tonen (metrolijn, vluchtkaartjes, stempels)
+js/tripform.js         formulier voor een reis
+js/itemform.js         formulier voor een item in een reis
+js/countrypick.js      landkeuze met zoekveld
+js/timeline.js         tijdlijn van alle reizen
+js/boardingpass.js     boarding pass inlezen
 js/sync.js             Firebase Auth + Firestore (optioneel)
-js/views/              kaart, paspoort, reizen, reis, instellingen
+js/syncmerge.js        versies vergelijken en samenvoegen
+js/views/              één bestand per scherm
+tests/                 automatische tests
 scripts/build-data.mjs generator voor kaart- en landendata
 ```
 
@@ -68,9 +86,9 @@ scripts/build-data.mjs generator voor kaart- en landendata
 
 ## Bekende beperkingen
 
-- Steden, regio's en luchthavens zijn eigen lijsten (naam + land), zonder kaartlaag of vooraf geladen database.
+- Steden en regio's zijn eigen lijsten (naam + land), zonder kaartlaag.
+- Boarding passes inlezen werkt met foto's en screenshots, niet met PDF's.
 - Continenttotalen tellen alleen de 195 VN-landen (Been telt ook gebieden mee, dus de aantallen verschillen).
-- De Firebase-koppeling is geschreven maar nog niet getest met een echt project.
 
 ## Gegevensbronnen
 

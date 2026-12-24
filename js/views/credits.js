@@ -10,7 +10,7 @@ const link = c => `https://coasterpedia.net/w/index.php?search=${encodeURICompon
 const SEAT_NAMES = { 1: ['plek'], 2: ['links', 'rechts'], 3: ['links', 'midden', 'rechts'], 4: ['links buiten', 'links binnen', 'rechts binnen', 'rechts buiten'] };
 const ROW_NAMES = { 2: ['voorste rij', 'achterste rij'], 3: ['voorste rij', 'middelste rij', 'achterste rij'] };
 /** 'Wagon 3 · voorste rij · links' voor een zitje in de getekende trein (wagon 1 = voorop). */
-export function seatLabel(t, pos) {
+function seatLabel(t, pos) {
   if (!t || !pos) return '';
   const parts = [];
   if (t.cars > 1) parts.push(`Wagon ${pos.car + 1}`);

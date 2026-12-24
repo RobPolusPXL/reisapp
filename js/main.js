@@ -5,7 +5,7 @@ import { initSync } from './sync.js';
 
 const TABS = [['kaart', 'Kaart', 'map'], ['paspoort', 'Paspoort', 'book'], ['reizen', 'Reizen', 'case'], ['tijdlijn', 'Tijdlijn', 'timeline']];
 const view = document.getElementById('view');
-let cleanup = null;
+let cleanup = null, navNr = 0;
 
 // ---------- Thema ----------
 const dark = matchMedia('(prefers-color-scheme: dark)');
@@ -44,6 +44,7 @@ const loaders = {
 };
 
 async function route() {
+  const nr = ++navNr;
   const parts = (location.hash.replace(/^#\/?/, '') || 'kaart').split('/');
   const name = loaders[parts[0]] ? parts[0] : 'kaart';
   const tab = name === 'reis' || name === 'statistieken' ? 'reizen' : name === 'credits' || name === 'achtbaanstatistieken' ? 'paspoort' : name;
@@ -53,8 +54,10 @@ async function route() {
   drawNav(tab);
   try {
     const mod = await loaders[name]();
+    if (nr !== navNr) return;   // intussen al naar een ander scherm
     cleanup = mod.mount(view, { params: parts.slice(1) }) || null;
   } catch (err) {
+    if (nr !== navNr) return;
     console.error(err);
     view.innerHTML = `<div class="page"><div class="card"><h2>Dit scherm is er nog niet</h2><p class="muted">${esc(err.message || '')}</p></div></div>`;
   }

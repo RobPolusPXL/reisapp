@@ -4,6 +4,7 @@
   "type": "module",
   "description": "Persoonlijke reis-tracker (PWA): landen, paspoort, reizen",
   "scripts": {
+    "test": "node --test tests/*.test.mjs",
     "build:data": "node scripts/build-data.mjs",
     "serve": "python3 -m http.server 8080"
   },

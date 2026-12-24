@@ -7,7 +7,8 @@ import { openTripForm } from '../tripform.js';
 import { loadAirports } from '../airports.js';
 
 export function mount(el) {
-  loadAirports().then(() => draw());
+  let off = false;
+  loadAirports().then(() => { if (!off) draw(); });
   const draw = () => {
     const st = get();
     const s = tripStats(st);
@@ -59,5 +60,5 @@ export function mount(el) {
   const unsub = subscribe(draw);
   const onClick = e => { if (e.target.closest('#add')) openTripForm(null); };
   el.addEventListener('click', onClick);
-  return () => { unsub(); el.removeEventListener('click', onClick); };
+  return () => { off = true; unsub(); el.removeEventListener('click', onClick); };
 }

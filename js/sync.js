@@ -1,19 +1,20 @@
 // Optionele synchronisatie via Firebase (Auth met Google + Firestore).
 // Zonder ingevulde js/firebase-config.js doet dit module niets en blijft alles lokaal.
-import { get, onWrite, applyRemote } from './store.js';
+import { get, onWrite, applyRemote, normalize } from './store.js';
+import { reconcile, mergeStates } from './syncmerge.js';
 import { FIREBASE_CONFIG } from './firebase-config.js';
 import { esc } from './ui.js';
 
 const SDK = 'https://www.gstatic.com/firebasejs/11.10.0/';
-export const configured = Boolean(FIREBASE_CONFIG?.apiKey && FIREBASE_CONFIG?.projectId);
+const configured = Boolean(FIREBASE_CONFIG?.apiKey && FIREBASE_CONFIG?.projectId);
 
 let status = { state: configured ? 'uit' : 'niet-ingesteld', user: null, error: '' };
 const listeners = new Set();
-export const getStatus = () => status;
 export const onStatus = fn => { listeners.add(fn); return () => listeners.delete(fn); };
 function setStatus(p) { status = { ...status, ...p }; listeners.forEach(f => f(status)); }
 
-let fb = null, initPromise = null, unsubSnap = null, pushTimer = null, ref = null;
+let fb = null, initPromise = null, unsubSnap = null, pushTimer = null, ref = null, userId = null;
+let writing = false, again = false;
 
 function init() {
   if (!configured) return Promise.resolve(null);
@@ -34,38 +35,78 @@ function init() {
   return initPromise;
 }
 
-const hasData = s => Object.keys(s.countries).length || s.trips.length || Object.values(s.places).some(a => a.length);
+// De versie die dit toestel het laatst met online gelijk had, per account.
+const BASE_KEY = 'reisapp.sync';
+function readBase(uid) {
+  try { const b = JSON.parse(localStorage.getItem(BASE_KEY)); return b?.uid === uid ? b.state : null; } catch { return null; }
+}
+function saveBase(uid, state) { try { localStorage.setItem(BASE_KEY, JSON.stringify({ uid, state })); } catch { /* opslag kan geweigerd worden */ } }
+
+const parseRemote = snap => snap.exists() ? normalize(JSON.parse(snap.data().json)) : null;
+const OFFLINE = ['unavailable', 'failed-precondition', 'deadline-exceeded'];
 
 function push() {
   if (!ref) return;
   clearTimeout(pushTimer);
-  pushTimer = setTimeout(async () => {
-    try {
-      const s = get();
-      await fb.fs.setDoc(ref, { json: JSON.stringify(s), updatedAt: s.updatedAt });
-      setStatus({ state: 'verbonden', error: '' });
-    } catch (err) { setStatus({ state: 'fout', error: err.message }); }
-  }, 600);
+  pushTimer = setTimeout(write, 600);
+}
+
+/** Schrijft naar online, maar leest eerst wat er staat: een ander toestel kan intussen iets veranderd hebben. */
+async function write() {
+  if (!ref) return;
+  if (writing) { again = true; return; }
+  writing = true;
+  const target = ref, uid = userId, sent = structuredClone(get());
+  const stamp = sent.updatedAt;
+  try {
+    const res = await fb.fs.runTransaction(fb.db, async tx => {
+      const r = reconcile({ base: readBase(uid), local: sent, remote: parseRemote(await tx.get(target)) });
+      if (r.action === 'schrijven' || r.action === 'samenvoegen') tx.set(target, { json: JSON.stringify(r.state), updatedAt: r.state.updatedAt });
+      return { action: r.action, state: structuredClone(r.state) };
+    });
+    if (ref !== target) return;   // intussen uitgelogd of van account gewisseld
+    const changedMeanwhile = get().updatedAt !== stamp;
+    if (res.action === 'overnemen' || res.action === 'samenvoegen') {
+      applyRemote(changedMeanwhile ? mergeStates(readBase(uid), get(), res.state) : structuredClone(res.state));
+    }
+    saveBase(uid, res.state);
+    if (changedMeanwhile) again = true;
+    setStatus({ state: 'verbonden', error: '' });
+  } catch (err) {
+    // Offline blijft de wijziging hier staan; ze gaat mee zodra er weer verbinding is.
+    if (OFFLINE.includes(err.code)) setStatus({ state: 'offline', error: '' });
+    else setStatus({ state: 'fout', error: err instanceof SyntaxError ? 'Online gegevens zijn onleesbaar' : err.message });
+  } finally {
+    writing = false;
+    if (again) { again = false; push(); }
+  }
 }
 
 function start(user) {
   stop();
   ref = fb.fs.doc(fb.db, 'users', user.uid);
+  userId = user.uid;
   setStatus({ state: 'verbinden', error: '' });
-  unsubSnap = fb.fs.onSnapshot(ref, snap => {
-    if (snap.metadata.hasPendingWrites) return;
-    const local = get();
-    if (!snap.exists()) { if (hasData(local)) push(); setStatus({ state: 'verbonden' }); return; }
+  unsubSnap = fb.fs.onSnapshot(ref, { includeMetadataChanges: true }, snap => {
+    if (snap.metadata.hasPendingWrites || snap.metadata.fromCache) return;   // alleen afgaan op wat echt online staat
+    if (writing) { again = true; return; }
     let remote;
-    try { remote = JSON.parse(snap.data().json); } catch { setStatus({ state: 'fout', error: 'Online gegevens zijn onleesbaar' }); return; }
-    if ((remote.updatedAt || 0) > (local.updatedAt || 0)) applyRemote(remote);
-    else if ((remote.updatedAt || 0) < (local.updatedAt || 0)) push();
+    try { remote = parseRemote(snap); } catch { setStatus({ state: 'fout', error: 'Online gegevens zijn onleesbaar' }); return; }
+    const r = reconcile({ base: readBase(userId), local: get(), remote });
+    if (r.action === 'schrijven' || r.action === 'samenvoegen') { push(); return; }
+    if (r.action === 'overnemen') applyRemote(remote);
+    if (remote) saveBase(userId, get());
     setStatus({ state: 'verbonden', error: '' });
   }, err => setStatus({ state: 'fout', error: err.message }));
 }
-function stop() { unsubSnap?.(); unsubSnap = null; ref = null; if (status.state !== 'niet-ingesteld') setStatus({ state: 'uit' }); }
+function stop() {
+  unsubSnap?.(); unsubSnap = null; ref = null; userId = null;
+  clearTimeout(pushTimer);
+  if (status.state !== 'niet-ingesteld') setStatus({ state: 'uit' });
+}
 
-onWrite(() => { if (ref) push(); });
+onWrite(push);
+globalThis.addEventListener?.('online', push);
 
 /** Bij het opstarten: herstel een bestaande login. */
 export function initSync() { if (configured) init(); }
@@ -104,7 +145,7 @@ export function syncCardHtml() {
   if (!configured) body = `<p class="muted" style="margin:0">Synchronisatie staat nog niet aan. Vul <code>js/firebase-config.js</code> in (zie README); tot dan blijven je gegevens alleen op dit toestel.</p>`;
   else if (!s.user) body = `<p class="muted" style="margin:0 0 12px">Log in om je gegevens op al je toestellen te hebben.</p><button type="button" class="btn primary block" id="sync-in"${s.busy ? ' disabled aria-busy="true"' : ''}>${s.busy ? 'Bezig met inloggen…' : 'Inloggen met Google'}</button>`;
   else body = `<p style="margin:0 0 4px;font-weight:600">${esc(s.user.name)}</p>
-    <p class="muted" style="margin:0 0 12px">${{ verbonden: 'Gesynchroniseerd', verbinden: 'Verbinden…', fout: 'Fout bij synchroniseren', uit: 'Niet verbonden' }[s.state] || ''}</p>
+    <p class="muted" style="margin:0 0 12px">${{ verbonden: 'Gesynchroniseerd', verbinden: 'Verbinden…', fout: 'Fout bij synchroniseren', offline: 'Offline. Je wijzigingen gaan mee zodra je weer verbinding hebt.', uit: 'Niet verbonden' }[s.state] || ''}</p>
     <button type="button" class="btn block" id="sync-out">Uitloggen</button>`;
   return `<section class="card"><div class="card-head"><h2>Synchronisatie</h2></div>${body}${s.error ? `<p role="alert" style="margin:12px 0 0;color:var(--danger);font-size:14px">${esc(s.error)}</p>` : ''}</section>`;
 }

@@ -1,8 +1,8 @@
 // Formulier voor een item in een reis (vlucht, verblijf, restaurant, activiteit).
 import { get, update, newId, mergeDuplicateFlights } from './store.js';
 import { loadAirlines, airlineByName, attachAirlineSearch } from './airlines.js';
-import { scanBoardingPass } from './boardingpass.js';
-import { loadAirports, airportByCode, attachAirportSearch, ensureMyAirport } from './airports.js';
+import { scanBoardingPass, paxOf } from './boardingpass.js';
+import { loadAirports, airportByCode, attachAirportSearch, ensureMyAirport, pruneAutoAirports } from './airports.js';
 import { esc, ic, openSheet, confirmSheet, toast, snorTxt, iconPick } from './ui.js';
 import { TYPES, CLASSES, nightsBetween, nightsLabel } from './trips.js';
 import { stayStops } from './triproute.js';
@@ -85,8 +85,8 @@ export function openItemForm(tripId, item = null, { type = 'activity', date = ''
     toast('Boarding pass lezen…');
     const trip = get().trips.find(x => x.id === tripId) || {};
     const r = await scanBoardingPass(file, { start: trip.start, end: trip.end });
-    if (r.error) return toast({ decoder: 'Inlezen lukt niet op dit toestel.', 'geen-code': 'Geen streepjescode gevonden. Probeer een scherpere foto.', 'geen-boardingpass': 'Dit is geen boarding pass.' }[r.error]);
-    const { bp, airline } = r;
+    if (r.error) return toast(r.error);
+    const { bp, airline } = r.flights[0];
     draft.f.airline = airline?.name || bp.carrier;
     if (airline) draft.f.airlineCode = airline.code; else delete draft.f.airlineCode;
     draft.f.number = bp.number; draft.f.from = bp.from; draft.f.to = bp.to;
@@ -94,11 +94,12 @@ export function openItemForm(tripId, item = null, { type = 'activity', date = ''
     if (bp.pnr) draft.f.ref = bp.pnr;
     const pax = draft.f.pax || [], same = pax.find(x => x.name && x.name.toLowerCase() === bp.name.toLowerCase());
     if (same) { same.seat = bp.seat || same.seat; same.cls = bp.cls || same.cls; }
-    else if (pax.length === 1 && !pax[0].name && !pax[0].seat && !pax[0].cls) pax[0] = { name: bp.name, seat: bp.seat, cls: bp.cls };
-    else pax.push({ name: bp.name, seat: bp.seat, cls: bp.cls });
+    else if (pax.length === 1 && !pax[0].name && !pax[0].seat && !pax[0].cls) pax[0] = paxOf(bp);
+    else pax.push(paxOf(bp));
     draft.f.pax = pax;
     render();
-    toast(`${bp.name} · ${bp.number} ingelezen`);
+    const rest = r.flights.length - 1;
+    toast(`${bp.name} · ${bp.number} ingelezen${rest ? `. Er ${rest === 1 ? 'staat nog 1 vlucht' : `staan nog ${rest} vluchten`} op deze pas: lees die in via Reis bewerken` : ''}`);
   };
   sh.el.addEventListener('input', e => {
     if (e.target.name !== 'date' && e.target.name !== 'dateEnd') return;
@@ -118,7 +119,7 @@ export function openItemForm(tripId, item = null, { type = 'activity', date = ''
     if (dp) { const rows = [...sh.el.querySelectorAll('[data-pax]')]; const i = rows.indexOf(dp.closest('[data-pax]')); rows[i].querySelector('[name=pname]').value = ''; rows[i].querySelector('[name=pseat]').value = ''; rows[i].querySelector('[name=pcls]').value = ''; read(); render(); return; }
     if (!e.target.closest('[data-del]')) return;
     confirmSheet('Dit item verwijderen?', 'Verwijderen', () => {
-      update(st => { const t = st.trips.find(x => x.id === tripId); if (t) t.items = t.items.filter(i => i.id !== draft.id); });
+      update(st => { const t = st.trips.find(x => x.id === tripId); if (t) t.items = t.items.filter(i => i.id !== draft.id); pruneAutoAirports(st); });
       sh.close();
     });
   });
@@ -133,7 +134,7 @@ export function openItemForm(tripId, item = null, { type = 'activity', date = ''
     let merged = false;
     update(st => {
       if (draft.type === 'flight') {
-        for (const k of ['from', 'to']) ensureMyAirport(st, airportByCode(draft.f[k]), newId);
+        for (const k of ['from', 'to']) ensureMyAirport(st, airportByCode(draft.f[k]));
         for (const x of draft.f.pax) if (x.name && !st.travelers.includes(x.name)) st.travelers.push(x.name);
       }
       const t = st.trips.find(x => x.id === tripId);
@@ -144,6 +145,7 @@ export function openItemForm(tripId, item = null, { type = 'activity', date = ''
       const before = t.items.length;
       t.items = mergeDuplicateFlights(t.items);
       merged = t.items.length < before;
+      pruneAutoAirports(st);
     });
     sh.close();
     toast(merged ? 'Reiziger toegevoegd aan de bestaande vlucht' : 'Item opgeslagen');

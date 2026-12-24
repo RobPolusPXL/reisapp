@@ -213,10 +213,6 @@ svg.map .sel { stroke: var(--ink); stroke-width: 2px; }
 .trip-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 14px; font-size: 14px; color: var(--muted); }
 .trip-head span { display: flex; align-items: center; gap: 8px; }
 .trip-head strong { color: var(--accent); }
-.leg { display: flex; align-items: center; gap: 14px; }
-.leg .m { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
-.leg .p { font-size: 17px; font-weight: 600; }
-.leg-dash { margin-left: 15px; height: 14px; border-left: 2px dashed var(--field); }
 .trip-note { display: flex; align-items: center; gap: 8px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); color: var(--muted); }
 .stat-card { position: relative; overflow: hidden; background: var(--accent); color: var(--on-accent); border-radius: 20px; padding: 22px 20px 20px; }
 .stat-card .plane { position: absolute; right: -40px; top: -30px; width: 300px; height: 300px; transform: rotate(-35deg); fill: currentColor; opacity: .13; pointer-events: none; }
@@ -236,7 +232,6 @@ svg.map .sel { stroke: var(--ink); stroke-width: 2px; }
 .item .s { font-size: 13px; color: var(--muted); margin-top: 2px; }
 .item .r { font-size: 14px; color: var(--muted); }
 .btn.dashed { border: 2px dashed var(--field); background: transparent; color: var(--accent); min-height: 52px; border-radius: 16px; width: 100%; }
-.row-actions { display: flex; gap: 8px; }
 .card-link { display: block; }
 svg.map.static circle:not(.v):not(.w) { display: none; }
 
@@ -287,9 +282,7 @@ a.list-row { color: inherit; }
 .pax .icon-btn { grid-column: 2; width: 48px; height: 48px; justify-self: end; }
 .btn.scan { align-self: flex-start; cursor: pointer; }
 
-/* ---------- Achtbanen ---------- */
-.credit-dot { width: 26px; height: 26px; border-radius: 13px; border: 2px solid var(--field); flex: none; display: inline-flex; align-items: center; justify-content: center; }
-.credit-dot.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+/
 .ride { display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 16px; }
 .ride-h { display: flex; align-items: center; justify-content: space-between; min-height: 40px; }
 
@@ -353,8 +346,6 @@ a.list-row { color: inherit; }
 .todo.soon { opacity: .55; cursor: default; }
 .todo.soon .soon-l { font-size: 13px; flex: none; }
 .credits-page .chips { overflow: visible; padding-bottom: 0; }
-
-
 
 /* Achtbanen: uitgeklapte kaart (app) met tegeltjes */
 .rc-body { padding: 0 16px 14px; }
@@ -507,14 +498,9 @@ a.list-row { color: inherit; }
 .transit { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; line-height: 1.35; color: var(--muted); margin: 10px 0 2px; }
 .transit input { flex: none; margin: 1px 0 0; }
 .transit[hidden] { display: none; }
-/* Route: landen onder elkaar met het vervoer op de lijn ertussen; op mobiel in het overzicht op één regel */
-.cm2 { display: inline-flex; color: var(--muted); }
+/* Route: landen onder elkaar met het vervoer op de lijn ertussen;
 /* Stops van een reis verslepen */
 .legs { display: flex; flex-direction: column; gap: 10px; }
-.legrow { display: flex; align-items: center; gap: 6px; border-radius: 14px; background: var(--surface); }
-.legrow.dragging { box-shadow: 0 8px 24px rgba(0, 0, 0, .22); outline: 2px solid var(--accent); position: relative; z-index: 2; }
-.grip { flex: none; width: 36px; height: 48px; border: 0; background: none; color: var(--muted); cursor: grab; touch-action: none; display: grid; place-items: center; border-radius: 10px; }
-.grip:active { cursor: grabbing; color: var(--accent); }
 
 /* Luchthaven in de compacte route: code met de vlag als watermerk; een overstap is lichter */
 
@@ -540,16 +526,7 @@ svg.globe .g-rim { fill: none; stroke: var(--field); stroke-width: 1px; }
 
 .sheet .titel-in { width: 100%; height: 48px; padding: 0 14px; border: 1.5px solid var(--line, #d5dbe1); border-radius: 12px; background: var(--card, #fff); color: inherit; font: inherit; font-size: 16px; margin-bottom: 4px; }
 .sheet .datums { display: flex; gap: 12px; } .sheet .datums > div { flex: 1; min-width: 0; }
-.sheet .chips { display: flex; gap: 6px; margin: 0 0 8px; align-items: center; }
-.sheet .chips .ch { flex: 1; display: flex; align-items: center; justify-content: center; height: 42px; padding: 0; border-radius: 12px; border: 1.5px solid var(--line, #d5dbe1); background: transparent; color: var(--muted); }
-.sheet .chips .ch.on { background: color-mix(in srgb, var(--accent) 14%, transparent); border-color: var(--accent); color: var(--accent); }
-.sheet .stp { margin: 0 0 14px; } .sheet .two2 { display: flex; gap: 10px; position: relative; } .sheet .two2 > .pl { flex: 1; min-width: 0; } .sheet .two2 .ap-results { position: absolute; left: 0; right: 0; top: 100%; z-index: 5; }
-.rd { margin: 0 0 12px; } .rd h3 { margin: 0 0 8px; font-size: 17px; } .rd h3 small { font-size: 13px; color: var(--muted); font-weight: 500; margin-left: 6px; }
-.rd-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 3px; } .rd-row .flag { width: 30px; height: 22px; border-radius: 4px; } .rd-row b { font-size: 14px; letter-spacing: .04em; }
-.rd-ln { flex: 1; min-width: 4px; height: 2px; background: var(--line, #d5dbe1); } .rd-mi { display: inline-flex; color: var(--accent); } .rd-info { margin-top: 6px; font-size: 13px; color: var(--muted); }
-.rd-p { display: inline-flex; align-items: center; gap: 5px; flex: none; } .rd-p.lt { opacity: .55; }
-.rd:last-child { margin-bottom: 0; }
-.rd-wrap { margin-top: 14px; }
+.sheet .chips { display: flex; gap: 6px; margin: 0 0 8px; align-items: center; } .sheet .two2 { display: flex; gap: 10px; position: relative; } .sheet .two2 > .pl { flex: 1; min-width: 0; } .sheet .two2 .ap-results { position: absolute; left: 0; right: 0; top: 100%; z-index: 5; }
 
 /* ---------- Reisoverzicht: vlaggen met vervoer, vluchten en ritten apart ---------- */
 .fvs { display: flex; flex-wrap: wrap; gap: 12px; margin: 10px 0 4px; }
@@ -612,7 +589,6 @@ button.fc { cursor: pointer; } .card-head + .fc { margin-top: 0; }
 .cp-list .empty { padding: 12px; color: var(--muted); }
 .xall { background: var(--accent-soft); color: var(--accent); width: 40px; height: 40px; flex: none; }
 .hdot { position: relative; z-index: 1; display: flex; width: 32px; height: 32px; flex: none; background: var(--surface); margin: 0 -2px; } .hdot svg { display: block; }
-.sheet .chips.apc { flex-wrap: wrap; } .sheet .chips.apc .ch { flex: 1 1 30%; gap: 6px; font: inherit; font-size: 14px; font-weight: 600; color: var(--ink); } .sheet .chips.apc .ch.on { color: var(--accent); }
 .mcode { letter-spacing: .04em; }
 .sn-d { font-size: .62em; vertical-align: .55em; line-height: 0; margin-left: .04em; font-weight: inherit; }
 /* Reisformulier: Reisweg bouwen */
@@ -687,5 +663,5 @@ button.fc { cursor: pointer; } .card-head + .fc { margin-top: 0; }
 .stamp.round { border-radius: 50%; width: 124px; height: 124px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 8px; }
 .st-top { font-size: 9.5px; font-weight: 600; text-transform: uppercase; overflow-wrap: anywhere; } .st-f { margin: 5px 0 2px; } .st-f .flag { width: 30px; height: 22px; }
 .st-m { display: flex; justify-content: center; margin-bottom: 2px; } .st-d { font-size: 10px; font-weight: 600; }
-.paper .card, .paper .stat-card + h2 { } 
+.paper .card, .paper .stat-card + h2 { }
 .s-del { margin-left: auto; flex: none; width: 30px; height: 30px; border: 0; border-radius: 15px; background: none; color: var(--muted); display: flex; align-items: center; justify-content: center; cursor: pointer; } .s-del:hover { background: var(--bg); color: var(--danger); }

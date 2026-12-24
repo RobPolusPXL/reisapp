@@ -56,7 +56,7 @@ function linkFlights(steps, fl, taken) {
       }
       if (chain[chain.length - 1].f.to === to) { chain.forEach(c => { taken.add(c.id); out.push({ mode: 'plane', from: c.f.from, to: c.f.to, flight: c.id }); }); continue; }
     }
-    out.push({ ...s, flight: undefined });
+    if (!s.flight) out.push(s);   // een stap van een verwijderde vlucht valt weg
   }
   return out;
 }

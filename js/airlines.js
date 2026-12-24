@@ -18,7 +18,7 @@ export const airlineByCode = code => byCode.get(String(code || '').trim().toUppe
 /** Zoekt op code (KL) of op naam (KLM Royal Dutch Airlines). */
 export const airlineByName = name => (db || []).find(a => norm(a.name) === norm(String(name || '').trim())) || null;
 
-export function searchAirlines(q, limit = 8) {
+function searchAirlines(q, limit = 8) {
   const n = norm(q.trim());
   if (!db || !n) return [];
   const score = a => {

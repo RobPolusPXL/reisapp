@@ -55,8 +55,8 @@ function openPlaceForm(kind) {
 }
 
 export function mount(el) {
-  let coasters = [];
-  loadCoasters().then(db => { coasters = db; draw(); });
+  let coasters = [], off = false;
+  loadCoasters().then(db => { coasters = db; if (!off) draw(); });
   const mq = window.matchMedia('(min-width: 1100px)');
   let showAll = false;
   let showAllParks = false;
@@ -236,5 +236,5 @@ export function mount(el) {
     if (e.target.closest('#morep')) { showAllParks = !showAllParks; draw(); }
   };
   el.addEventListener('click', onClick);
-  return () => { unsub(); mq.removeEventListener('change', draw); map?.destroy(); el.removeEventListener('click', onClick); };
+  return () => { off = true; unsub(); mq.removeEventListener('change', draw); map?.destroy(); el.removeEventListener('click', onClick); };
 }

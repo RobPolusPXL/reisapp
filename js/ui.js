@@ -90,8 +90,6 @@ export function toast(msg) {
   toastTimer = setTimeout(() => t.classList.remove('show'), 2400);
 }
 
-export const formField = (id, label, input) => `<div class="field"><label for="${id}">${label}</label>${input}</div>`;
-
 /** Datums: 'YYYY-MM-DD' → '6 sep 2026' en perioden. */
 const MONTHS = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
 export function parseDate(s) { if (!s) return null; const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); }

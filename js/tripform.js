@@ -1,19 +1,19 @@
 // Reisformulier: je bouwt de Reisweg zelf, van thuis tot thuis.
 // Elke halte (behalve de eerste) heeft 'via': het vervoer waarmee je er aankomt; een vlucht hangt aan de halte waar ze landt.
-import { get, update, newId } from './store.js';
+import { get, update, newId, flightKey } from './store.js';
 import { nameOf, flag, searchCountries } from './data.js';
-import { loadAirports, airportByCode, attachAirportSearch, ensureMyAirport } from './airports.js';
-import { scanBoardingPass } from './boardingpass.js';
+import { loadAirports, airportByCode, attachAirportSearch, ensureMyAirport, pruneAutoAirports } from './airports.js';
+import { scanBoardingPass, flightItem, paxOf } from './boardingpass.js';
 import { esc, ic, openSheet, toast, fmtDate } from './ui.js';
 import { MODES, AP_MODES } from './trips.js';
-import { AP_NAME, homeCountry, stationsOf } from './triproute.js';
+import { AP_NAME, cityNl, homeCountry, stationsOf } from './triproute.js';
 import { MODE_COLOR, houseDot } from './tripview.js';
 
 const LAND_MODES = ['car', 'train', 'bus', 'boat', 'plane'];
 const col = m => MODE_COLOR[m] || '#94a3b8';
 const modeName = m => (MODES[m] || AP_MODES[m])?.[0] || '';
 const modeIcon = m => (MODES[m] || AP_MODES[m])?.[1] || 'dots';
-const apName = code => { const a = airportByCode(code); return AP_NAME[code] || (a ? (a.city || a.name || code) : code); };
+const apName = code => { const a = airportByCode(code); return AP_NAME[code] || (a ? cityNl(a.city || a.name || code) : code); };
 const flightLabel = f => f ? [f.number, f.dep && f.arr ? `${f.dep} – ${f.arr}` : f.date ? fmtDate(f.date) : ''].filter(Boolean).join(' · ') || 'Vliegtuig' : 'Vliegtuig';
 const ctryOfAp = code => airportByCode(code)?.c || '';
 
@@ -36,20 +36,34 @@ function routeOf(t) {
 }
 
 export function openTripForm(trip = null, { onSaved } = {}) {
-  const home = trip?.from || homeCountry() || 'BE';
+  let home = trip?.from || 'BE';
   const S = {
     title: trip?.title || '', start: trip?.start || '', end: trip?.end || '', mates: [...(trip?.mates || [])], more: false,
-    route: trip ? routeOf(trip) : [{ t: 'home', via: null }, { t: 'home', via: null }],
+    route: [{ t: 'home', via: null }, { t: 'home', via: null }],
   };
   const removed = new Set();      // vluchten die je uit de Reisweg haalde
   const newFlights = new Map();   // id → nieuw vlucht-item
   const sh = openSheet('', { title: trip ? 'Reis bewerken' : 'Nieuwe reis' });
-  loadAirports().then(() => draw());
+  // Zonder de luchthavens is de Reisweg niet te berekenen: tot dan alleen naam en datums invullen.
+  let ready = false;
+  loadAirports().then(db => {
+    readTop();
+    if (!db.length) return draw('De luchthavens konden niet geladen worden. Sluit dit venster en probeer het opnieuw.');
+    ready = true;
+    home = trip?.from || homeCountry() || 'BE';
+    if (trip) { S.route = routeOf(trip); relay(); }
+    draw();
+  });
   const empty = () => S.route.length === 2;
   const readTop = () => {
     const f = sh.el;
     if (!f.querySelector('#tf-t')) return;
     S.title = f.querySelector('#tf-t').value.trim(); S.start = f.querySelector('#tf-d1').value; S.end = f.querySelector('#tf-d2').value;
+  };
+
+  const addMate = () => {
+    const name = sh.el.querySelector('#tf-mate')?.value.trim().replace(/\s+/g, ' ');
+    if (name && !S.mates.some(m => m.toLowerCase() === name.toLowerCase())) S.mates.push(name);
   };
 
   function draw(err = '') {
@@ -81,14 +95,14 @@ export function openTripForm(trip = null, { onSaved } = {}) {
     sh.setHtml(`<div class="tf-top"><h2>${trip ? 'Reis bewerken' : 'Nieuwe reis'}</h2><button type="button" class="icon-btn tf-x" data-close aria-label="Sluiten">${ic('x', 20)}</button></div>
       <input class="tf-title" id="tf-t" placeholder="Naam van de reis" value="${esc(S.title)}" aria-label="Naam van de reis">
       <div class="tf-dates"><label>Van<input type="date" id="tf-d1" value="${esc(S.start)}"></label><label>Tot<input type="date" id="tf-d2" value="${esc(S.end)}"></label></div>
-      <div class="tf-rwh"><b>Reisweg</b>${emp ? '' : '<span>Tik om aan te passen</span>'}</div>
-      <div class="tf-route">${rows}</div>
+      <div class="tf-rwh"><b>Reisweg</b>${emp || !ready ? '' : '<span>Tik om aan te passen</span>'}</div>
+      <div class="tf-route">${ready ? rows : '<p class="muted" style="margin:0">Reisweg laden…</p>'}</div>
       <button type="button" class="tf-more" data-more>${ic('users', 18)}Reisgenoten <span>${esc(S.mates.join(', ') || 'niemand')}</span>${ic('chev', 16)}</button>
       ${S.more ? `<div class="tf-moreb">${S.mates.length ? `<div class="mates">${S.mates.map((m, i) => `<span class="mate">${esc(m)}<button type="button" data-rmm="${i}" aria-label="${esc(m)} verwijderen">${ic('x', 16)}</button></span>`).join('')}</div>` : ''}
         <div class="mate-add"><input id="tf-mate" list="tf-mates" placeholder="Naam" autocomplete="off" enterkeyhint="done"><button type="button" class="btn soft" data-addm>${ic('plus', 18)}Toevoegen</button></div>
         <datalist id="tf-mates">${[...new Set(get().trips.flatMap(t => t.mates || []))].filter(n => !S.mates.includes(n)).map(n => `<option value="${esc(n)}"></option>`).join('')}</datalist></div>` : ''}
       <p class="muted" role="alert" style="margin:0;color:var(--danger)">${esc(err)}</p>
-      <div class="pair"><button type="button" class="btn" data-close>Annuleren</button><button type="button" class="btn primary" data-save>Opslaan</button></div>`);
+      <div class="pair"><button type="button" class="btn" data-close>Annuleren</button><button type="button" class="btn primary" data-save${ready ? '' : ' disabled'}>Opslaan</button></div>`);
   }
 
   // ---- kleine vensters bovenop het formulier ----
@@ -96,7 +110,7 @@ export function openTripForm(trip = null, { onSaved } = {}) {
     const s = openSheet(`<h2>Wat voeg je toe?</h2><div class="tf-tiles">
       <button type="button" class="tf-tile" data-k="land">${ic('pin', 26)}Land<small>waar je was</small></button>
       <button type="button" class="tf-tile" data-k="flight">${ic('plane', 26)}Vlucht<small>met de hand</small></button>
-      <label class="tf-tile">${ic('doc', 26)}Boarding pass<small>één of meer foto's</small><input type="file" accept="image/*,application/pdf" multiple hidden data-bp></label></div>`, { title: 'Toevoegen' });
+      <label class="tf-tile">${ic('doc', 26)}Boarding pass<small>één of meer foto's</small><input type="file" accept="image/*" multiple hidden data-bp></label></div>`, { title: 'Toevoegen' });
     s.el.addEventListener('click', e => {
       const k = e.target.closest('[data-k]')?.dataset.k;
       if (k === 'land') { s.close(); landSheet(at); }
@@ -105,38 +119,44 @@ export function openTripForm(trip = null, { onSaved } = {}) {
     s.el.addEventListener('change', async e => {
       const files = [...(e.target.closest('[data-bp]')?.files || [])]; if (!files.length) return;
       readTop(); s.close(); toast(files.length > 1 ? `${files.length} boarding passes lezen…` : 'Boarding pass lezen…');
-      const ERR = { decoder: 'Inlezen lukt niet op dit toestel.', 'geen-code': 'Geen streepjescode gevonden. Probeer een scherpere foto.', 'geen-boardingpass': 'Dit is geen boarding pass.' };
       const read = [], failed = [];
       for (const file of files) {   // na elkaar inlezen
         const res = await scanBoardingPass(file, { start: S.start, end: S.end });
-        if (res.error) failed.push(`${file.name}: ${ERR[res.error] || 'inlezen lukt niet'}`); else read.push(res);
+        if (res.error) failed.push(`${file.name}: ${res.error}`); else read.push(...res.flights);
       }
-      read.sort((x, y) => (x.bp.date || '').localeCompare(y.bp.date || ''));
-      // Dezelfde vlucht (datum, nummer, van, naar) = één vlucht met meer reizigers.
-      const key = f => [f.date || '', String(f.number || '').replace(/\s+/g, ''), f.from, f.to].join('|');
-      let pos = at, added = 0, merged = 0;
-      for (const { bp, airline } of read) {
-        const pax = { name: bp.name, seat: bp.seat, cls: bp.cls };
-        const k = key({ date: bp.date, number: bp.number, from: bp.from, to: bp.to });
-        const same = [...newFlights.values()].find(f => key({ date: f.date, number: f.f.number, from: f.f.from, to: f.f.to }) === k);
-        if (same) { if (!same.f.pax?.some(p => p.name === pax.name)) (same.f.pax ||= []).push(pax); merged++; continue; }
-        const item = { id: newId(), type: 'flight', name: [airline?.name || bp.carrier, bp.number.split(' ').pop()].filter(Boolean).join(' ') || 'Vlucht', date: bp.date || '', note: '', score: '', f: { airline: airline?.name || bp.carrier, ...(airline ? { airlineCode: airline.code } : {}), number: bp.number, from: bp.from, to: bp.to, ref: bp.pnr || '', pax: [pax] } };
-        newFlights.set(item.id, item);
-        // staat deze vlucht al in de reis? dan niet nog eens in de Reisweg (bij opslaan worden ze samengevoegd)
-        if (S.route.some(x => x.fl && key(x.fl) === k)) { merged++; continue; }
-        // plaats op datum: vóór de eerste vlucht die later is, anders vlak voor de thuiskomst (waar je ook op + tikte)
-        if (bp.date) { const j = S.route.findIndex((x, i) => i > 0 && x.fl?.date && x.fl.date > bp.date); pos = j > 0 ? j - 1 : S.route.length - 2; if (j > 0 && S.route[pos].t === 'ap' && S.route[pos].via !== 'plane' && pos > 0) pos--; }
-        pos = insertFlight(pos, { id: item.id, from: bp.from, to: bp.to, number: bp.number, date: bp.date || '' });
-        added++;
-      }
+      read.sort((x, y) => x.bp.date.localeCompare(y.bp.date));
+      let added = 0, merged = 0;
+      for (const scan of read) if (addScanned(scan, at)) added++; else merged++;
       const parts = [added && `${added} ${added === 1 ? 'vlucht' : 'vluchten'} toegevoegd`, merged && `${merged} ${merged === 1 ? 'reiziger' : 'reizigers'} bij een bestaande vlucht gezet`].filter(Boolean);
       if (parts.length) toast(parts.join(', '));
       if (failed.length) setTimeout(() => toast(failed.join(' · ')), parts.length ? 2200 : 0);
     });
   }
+  /** Zet een ingelezen vlucht in de Reisweg. Geeft false als ze er al stond en enkel een reiziger bijkreeg. */
+  function addScanned(scan, at) {
+    const { bp } = scan, key = flightKey(bp);
+    const known = key && [...newFlights.values()].find(f => flightKey({ date: f.date, ...f.f }) === key);
+    if (known) {
+      if (!known.f.pax.some(p => p.name === bp.name)) known.f.pax.push(paxOf(bp));
+      return false;
+    }
+    const item = flightItem(scan);
+    newFlights.set(item.id, item);
+    // Staat deze vlucht al in de reis, dan voegt opslaan de reizigers samen; niet nog eens in de Reisweg zetten.
+    if (key && S.route.some(x => x.fl && flightKey(x.fl) === key)) return false;
+    insertFlight(bp.date ? placeByDate(bp.date) : at, { id: item.id, from: bp.from, to: bp.to, number: bp.number, date: bp.date });
+    return true;
+  }
+  /** Plaats voor een vlucht op deze datum: vóór de eerste latere vlucht, anders vlak voor de thuiskomst. */
+  function placeByDate(date) {
+    const later = S.route.findIndex((x, i) => i > 0 && x.fl?.date > date);
+    if (later < 1) return S.route.length - 2;
+    const at = later - 1, departure = S.route[at].t === 'ap' && S.route[at].via !== 'plane';
+    return departure && at > 0 ? at - 1 : at;
+  }
   function landSheet(at) {
     const nxVia = S.route[at + 1]?.via;
-    let mode = nxVia && nxVia !== 'plane' && LAND_MODES.includes(nxVia) ? nxVia : (S.route[at].t === 'ap' ? 'car' : 'car');
+    let mode = nxVia && nxVia !== 'plane' && LAND_MODES.includes(nxVia) ? nxVia : 'car';
     const s = openSheet(`<h2>Welk land?</h2><div><div class="label" style="margin-bottom:8px">Hoe kwam je er?</div><div class="tf-chips">${LAND_MODES.map(m => `<button type="button" class="tf-chip${m === mode ? ' on' : ''}" data-m="${m}">${ic(modeIcon(m), 18)}${modeName(m)}</button>`).join('')}</div></div>
       <input class="tf-search" placeholder="Zoek een land" aria-label="Zoek een land" enterkeyhint="search"><div class="tf-clist"></div>`, { title: 'Land kiezen' });
     const listEl = s.el.querySelector('.tf-clist');
@@ -180,12 +200,11 @@ export function openTripForm(trip = null, { onSaved } = {}) {
     const fromC = ctryOfAp(fl.from), toC = ctryOfAp(fl.to);
     // Vertrek: vanuit thuis of een ander land eerst naar de luchthaven; vanuit hetzelfde land vertrekt de vlucht daar gewoon.
     if (prev.t === 'home' || (prev.t === 'land' && prev.c !== fromC) || (prev.t === 'ap' && prev.code !== fl.from)) ins.push({ t: 'ap', code: fl.from, via: prev.t === 'home' ? null : (prev.t === 'ap' ? null : 'car') });
-    // Aankomst: thuisland = luchthaven; anders meteen het land.
-    if (toC === home) ins.push({ t: 'ap', code: fl.to, via: 'plane', fl });
+    // Aankomst: thuisland of een onbekende luchthaven = luchthaven; anders meteen het land.
+    if (!toC || toC === home) ins.push({ t: 'ap', code: fl.to, via: 'plane', fl });
     else ins.push({ t: 'land', c: toC, st: 'v', via: 'plane', fl });
     r.splice(at + 1, 0, ...ins);
     relay(); draw();
-    return at + ins.length;
   }
   // Een luchthaven of land waar je meteen weer verder vliegt is een overstap.
   function relay() {
@@ -216,13 +235,21 @@ export function openTripForm(trip = null, { onSaved } = {}) {
       if (e.target.closest('[data-ok]')) { readTop(); n.via = pick; if (toAp) n.note = s.el.querySelector('[data-note]').value.trim(); s.close(); draw(); }
     });
   }
+  /** Haalt een vlucht uit de reis; een bestaande verdwijnt pas bij het opslaan. */
+  function dropFlight(fl) {
+    if (!fl?.id) return;
+    if (!newFlights.delete(fl.id)) removed.add(fl.id);
+  }
+  /** Een vertrekluchthaven waar geen vlucht meer vertrekt, mag weg. */
+  function dropLooseAirports() {
+    S.route = S.route.filter((x, k, a) => !(x.t === 'ap' && x.via !== 'plane' && a[k + 1]?.via !== 'plane'));
+  }
   function removeFlightAt(i) {
     const n = S.route[i];
-    if (n.fl?.id) { if (newFlights.has(n.fl.id)) newFlights.delete(n.fl.id); else removed.add(n.fl.id); }
+    dropFlight(n.fl);
     if (n.t === 'land') { n.via = 'car'; delete n.fl; }
     else S.route.splice(i, 1);
-    // een vertrekluchthaven zonder vlucht meer erna mag ook weg
-    S.route = S.route.filter((x, k, a) => !(x.t === 'ap' && a[k + 1]?.via !== 'plane' && !(x.via === 'plane')));
+    dropLooseAirports();
     relay();
   }
   function nodeSheet(i) {
@@ -235,25 +262,26 @@ export function openTripForm(trip = null, { onSaved } = {}) {
         if (!e.target.closest('[data-del]')) return;
         readTop();
         const nx = S.route[i + 1];
-        if (n.fl?.id) { if (newFlights.has(n.fl.id)) newFlights.delete(n.fl.id); else removed.add(n.fl.id); }
-        if (nx?.via === 'plane' && nx.fl?.id) { if (newFlights.has(nx.fl.id)) newFlights.delete(nx.fl.id); else removed.add(nx.fl.id); if (nx.t === 'land') { nx.via = 'car'; delete nx.fl; } }
+        dropFlight(n.fl);
+        if (nx?.via === 'plane' && nx.fl?.id) { dropFlight(nx.fl); if (nx.t === 'land') { nx.via = 'car'; delete nx.fl; } }
         S.route.splice(i, 1);
-        S.route = S.route.filter((x, k, a) => !(x.t === 'ap' && x.via !== 'plane' && a[k + 1]?.via !== 'plane'));
+        dropLooseAirports();
         relay(); s.close(); draw();
       });
       return;
     }
     const s = openSheet(`<h2>${esc(nameOf(n.c))}</h2><div class="seg" role="group">${[['v', 'Bezocht'], ['o', 'Overstap'], ['d', 'Doorgereden']].map(([k, t]) => `<button type="button" data-st="${k}" aria-pressed="${n.st === k}">${t}</button>`).join('')}</div>
       <p class="muted" style="margin:0">Overstap en doorgereden tellen niet mee als bezocht land.</p>
-      <button type="button" class="btn" data-del style="color:var(--danger)">Land verwijderen</button>`, { title: nameOf(n.c) });
+      ${n.fl ? `<p style="margin:0">Je kwam hier aan met vlucht ${esc([n.fl.number, `${n.fl.from} → ${n.fl.to}`].filter(Boolean).join(' · '))}. Verwijder je het land, dan verdwijnt ook die vlucht met haar stoelen en tijden.</p>` : ''}
+      <button type="button" class="btn" data-del style="color:var(--danger)">${n.fl ? 'Land en vlucht verwijderen' : 'Land verwijderen'}</button>`, { title: nameOf(n.c) });
     s.el.addEventListener('click', e => {
       const b = e.target.closest('[data-st]');
       if (b) { readTop(); n.st = b.dataset.st; s.close(); draw(); return; }
       if (e.target.closest('[data-del]')) {
         readTop();
-        if (n.fl?.id) { if (newFlights.has(n.fl.id)) newFlights.delete(n.fl.id); else removed.add(n.fl.id); }
+        dropFlight(n.fl);
         S.route.splice(i, 1);
-        S.route = S.route.filter((x, k, a) => !(x.t === 'ap' && x.via !== 'plane' && a[k + 1]?.via !== 'plane'));
+        dropLooseAirports();
         if (empty()) S.route[1].via = null;
         relay(); s.close(); draw();
       }
@@ -263,8 +291,7 @@ export function openTripForm(trip = null, { onSaved } = {}) {
   // ---- opslaan: Reisweg → legs, heen/terug, vluchten, vervoer naar de luchthaven ----
   function save() {
     readTop();
-    const pend = sh.el.querySelector('#tf-mate')?.value.trim().replace(/\s+/g, ' ');
-    if (pend && !S.mates.some(m => m.toLowerCase() === pend.toLowerCase())) S.mates.push(pend);
+    addMate();   // een ingetypte naam gaat niet verloren
     if (!S.start) return draw('Kies een startdatum.');
     if (S.end && S.end < S.start) return draw('Het einde ligt voor de start.');
     const r = S.route, lands = r.map((x, i) => x.t === 'land' ? i : -1).filter(i => i >= 0);
@@ -291,9 +318,10 @@ export function openTripForm(trip = null, { onSaved } = {}) {
     const last = r[r.length - 1], apT = r[r.length - 2]?.t === 'ap' && last.via && AP_MODES[last.via] ? { mode: last.via, ...(last.note ? { note: last.note } : {}) } : null;
     if (apH || apT) clean.ap = { ...(apH ? { heen: apH } : {}), ...(apT && (!apH || apT.mode !== apH.mode || apT.note) ? { same: false, terug: apT } : {}) }; else delete clean.ap;
     update(st => {
-      for (const f of newFlights.values()) for (const k of ['from', 'to']) ensureMyAirport(st, airportByCode(f.f[k]), newId);
+      for (const f of newFlights.values()) for (const k of ['from', 'to']) ensureMyAirport(st, airportByCode(f.f[k]));
       const i = st.trips.findIndex(t => t.id === clean.id);
       if (i >= 0) st.trips[i] = clean; else st.trips.push(clean);
+      pruneAutoAirports(st);
       const y = parseInt(clean.start.slice(0, 4), 10);
       for (const c of new Set(legs.filter(l => !l.transit).map(l => l.c))) {
         const cur = st.countries[c] || {};
@@ -311,7 +339,7 @@ export function openTripForm(trip = null, { onSaved } = {}) {
     const l = e.target.closest('[data-link]'); if (l) { readTop(); return linkSheet(+l.dataset.link); }
     const n = e.target.closest('[data-node]'); if (n) { readTop(); return nodeSheet(+n.dataset.node); }
     if (e.target.closest('[data-more]')) { readTop(); S.more = !S.more; draw(); return; }
-    if (e.target.closest('[data-addm]')) { readTop(); const v = sh.el.querySelector('#tf-mate').value.trim().replace(/\s+/g, ' '); if (v && !S.mates.some(m => m.toLowerCase() === v.toLowerCase())) S.mates.push(v); draw(); sh.el.querySelector('#tf-mate')?.focus(); return; }
+    if (e.target.closest('[data-addm]')) { readTop(); addMate(); draw(); sh.el.querySelector('#tf-mate')?.focus(); return; }
     const rm = e.target.closest('[data-rmm]'); if (rm) { readTop(); S.mates.splice(+rm.dataset.rmm, 1); draw(); return; }
     if (e.target.closest('[data-save]')) save();
   });

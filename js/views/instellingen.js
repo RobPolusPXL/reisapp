@@ -2,7 +2,7 @@ import { get, update, replaceAll, subscribe } from '../store.js';
 import { ic, toast } from '../ui.js';
 import { syncCardHtml, signIn, signOut, onStatus } from '../sync.js';
 
-export const THEMES = [
+const THEMES = [
   ['groen', 'Groen', '#0E7C66'], ['blauw', 'Blauw', '#1D5FD1'], ['amber', 'Amber', '#B45309'],
   ['paars', 'Paars', '#6D3FC8'], ['roze', 'Roze', '#C2255C'], ['grafiet', 'Grafiet', '#374151'],
 ];

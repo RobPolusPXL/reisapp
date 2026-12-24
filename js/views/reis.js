@@ -2,10 +2,10 @@ import { get, subscribe, getTrip, update } from '../store.js';
 import { nameOf } from '../data.js';
 import { loadAirports, pruneAutoAirports } from '../airports.js';
 import { actIc } from '../acticons.js';
-import { esc, ic, ICONS, fmtRange, fmtDate, daysBetween, scoreH, confirmSheet } from '../ui.js';
+import { esc, ic, fmtRange, fmtDate, daysBetween, scoreH, confirmSheet } from '../ui.js';
 import { TYPES, matesText, nightsBetween, nightsLabel } from '../trips.js';
 import { stayStops, staysAt } from '../triproute.js';
-import { flagsHtml, bigStamps, transportHtml, metroHtml, XALL_ICON } from '../tripview.js';
+import { flagsHtml, bigStamps, transportHtml, metroHtml, toggleRoute } from '../tripview.js';
 import { openItemForm } from '../itemform.js';
 import { openTripForm } from '../tripform.js';
 
@@ -14,7 +14,6 @@ export function mount(el, { params }) {
 
   const itemRow = i => {
     const [label, baseIcon] = TYPES[i.type] || ['Item', 'dots'];
-    const icon = i.type === 'activity' && i.icon && ICONS[i.icon] ? i.icon : baseIcon;
     let sub = '';
     if (i.type === 'stay' && i.date && i.dateEnd && i.dateEnd !== i.date) {
       sub = fmtRange(i.date, i.dateEnd);
@@ -31,7 +30,7 @@ export function mount(el, { params }) {
       if (seats.length) extra += `<div class="s">${esc(seats.join(' · '))}</div>`;
     }
     const right = i.score ? `${scoreH(String(i.score).replace('.', ','))}` : ic('chev', 20);
-    return `<button type="button" class="item" data-item="${esc(i.id)}"><span class="ico">${i.type === 'activity' ? actIc(i.icon, 22) : ic(icon, 22)}</span><span class="grow"><div class="t">${esc(i.name)}</div>${sub ? `<div class="s">${esc(sub)}</div>` : ''}${extra}</span><span class="r">${right}</span></button>`;
+    return `<button type="button" class="item" data-item="${esc(i.id)}"><span class="ico">${i.type === 'activity' ? actIc(i.icon, 22) : ic(baseIcon, 22)}</span><span class="grow"><div class="t">${esc(i.name)}</div>${sub ? `<div class="s">${esc(sub)}</div>` : ''}${extra}</span><span class="r">${right}</span></button>`;
   };
 
   const draw = () => {
@@ -63,27 +62,21 @@ export function mount(el, { params }) {
         ${sec('Verblijven', 'stay')}${sec('Gedaan', 'activity')}${sec('Gegeten', 'food')}
         <button type="button" class="btn dashed" id="add">${ic('plus', 20)}Item toevoegen</button>
       </div></div>`;
+    // Instelling: Reisweg standaard uitgeklapt.
+    toggleRoute(el, [...el.querySelectorAll('.metro [data-exp]')], Boolean(get().settings.routeOpen));
   };
   draw();
-  loadAirports().then(() => draw());
+  let off = false;
+  loadAirports().then(() => { if (!off) draw(); });
   const unsub = subscribe(draw);
 
   const onClick = e => {
     const t = getTrip(id);
     if (!t) return;
-    const xa = e.target.closest('.xall');
-    if (xa) {
-      const exps = [...el.querySelectorAll('.metro [data-exp]')];
-      const open = exps.some(x => el.querySelector('#' + x.dataset.exp)?.hidden);
-      exps.forEach(x => { const b = el.querySelector('#' + x.dataset.exp); if (b) b.hidden = !open; x.setAttribute('aria-expanded', String(open)); });
-      xa.innerHTML = open ? XALL_ICON.close : XALL_ICON.open; xa.setAttribute('aria-label', open ? 'Alles inklappen' : 'Alles uitklappen'); xa.setAttribute('aria-expanded', String(open));
-      return;
-    }
+    const parts = [...el.querySelectorAll('.metro [data-exp]')];
+    if (e.target.closest('.xall')) { toggleRoute(el, parts, parts.some(b => b.getAttribute('aria-expanded') !== 'true')); return; }
     const ex = e.target.closest('[data-exp]');
-    if (ex) { const box = el.querySelector('#' + ex.dataset.exp); const open = box.hidden; box.hidden = !open; ex.setAttribute('aria-expanded', String(open));
-      const xb = el.querySelector('.xall');
-      if (xb) { const allOpen = [...el.querySelectorAll('.metro [data-exp]')].every(x => !el.querySelector('#' + x.dataset.exp)?.hidden); xb.innerHTML = allOpen ? XALL_ICON.close : XALL_ICON.open; xb.setAttribute('aria-label', allOpen ? 'Alles inklappen' : 'Alles uitklappen'); xb.setAttribute('aria-expanded', String(allOpen)); }
-      return; }
+    if (ex) { toggleRoute(el, [ex], ex.getAttribute('aria-expanded') !== 'true'); return; }
     const it = e.target.closest('[data-item]');
     if (it) { openItemForm(id, t.items.find(x => x.id === it.dataset.item)); return; }
     if (e.target.closest('#add')) { openItemForm(id, null, { type: 'activity', date: t.start }); return; }
@@ -96,5 +89,5 @@ export function mount(el, { params }) {
     }
   };
   el.addEventListener('click', onClick);
-  return () => { unsub(); el.removeEventListener('click', onClick); };
+  return () => { off = true; unsub(); el.removeEventListener('click', onClick); };
 }

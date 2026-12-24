@@ -1,6 +1,7 @@
 // Luchthavendatabase (OurAirports, publiek domein): [code, naam, stad, land, breedtegraad, lengtegraad]
 import { flag, nameOf, norm } from './data.js';
 import { esc } from './ui.js';
+import { newId } from './store.js';
 
 let db = null, loading = null;
 const byCode = new Map();
@@ -16,7 +17,7 @@ export function loadAirports() {
 
 export const airportByCode = code => byCode.get(String(code || '').trim().toUpperCase()) || null;
 
-export function searchAirports(q, limit = 8) {
+function searchAirports(q, limit = 8) {
   const n = norm(q.trim());
   if (!db || !n) return [];
   const score = a => {
@@ -62,7 +63,7 @@ export function attachAirportSearch(input, onPick) {
 }
 
 /** Zet een luchthaven in Mijn luchthavens (alleen als hij er nog niet staat). */
-export function ensureMyAirport(st, a, newId) {
+export function ensureMyAirport(st, a) {
   if (!a || st.places.airports.some(p => (p.code || '').toUpperCase() === a.code)) return;
   st.places.airports.push({ id: newId(), code: a.code, name: a.name, c: a.c, auto: true });
 }

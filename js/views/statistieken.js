@@ -37,9 +37,9 @@ export function mount(el) {
     const avg = scored.length ? scored.reduce((a, i) => a + +i.score, 0) / scored.length : null;
     const best = [...scored].sort((a, b) => +b.score - +a.score).slice(0, 3);
 
-    // Landen die in de meeste reizen voorkomen
+    // Landen die je in de meeste reizen bezocht (doorgereden telt niet)
     const cc = {};
-    for (const t of trips) for (const c of new Set(t.legs.map(l => l.c))) cc[c] = (cc[c] || 0) + 1;
+    for (const t of trips) for (const c of new Set(t.legs.filter(l => !l.transit).map(l => l.c))) cc[c] = (cc[c] || 0) + 1;
     const topC = Object.entries(cc).sort((a, b) => b[1] - a[1] || nameOf(a[0]).localeCompare(nameOf(b[0]), 'nl')).slice(0, 5);
 
     const longest = trips.reduce((a, t) => (!a || daysBetween(t.start, t.end) > daysBetween(a.start, a.end) ? t : a), null);
